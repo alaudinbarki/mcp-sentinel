@@ -1,0 +1,41 @@
+# sentinel demo policy — version 1
+# First matching rule wins; otherwise `default` applies. The kill switch
+# (SENTINEL_KILL=1 or a KILL file) overrides everything and denies all calls.
+version: 1
+default: review              # anything not explicitly allowed is held for review
+
+rules:
+  # Read-only tools are safe: allow them.
+  - match:
+      tool: "read_*"
+    action: allow
+    reason: "read-only"
+
+  - match:
+      tool: "list_*"
+    action: allow
+    reason: "read-only"
+
+  # Destructive tools: never, no matter who asks.
+  - match:
+      tool: "delete_*"
+    action: deny
+    reason: "destructive operation blocked by policy"
+
+  # Payments over 100 need a human; small ones pass.
+  - match:
+      tool: "send_payment"
+      args:
+        amount: { gt: 100 }
+    action: review
+    reason: "payment over limit needs human approval"
+
+  - match:
+      tool: "send_payment"
+    action: allow
+    reason: "payment within limit"
+
+rate_limits:
+  # No single pattern may fire more than 60 times a minute.
+  - tool: "*"
+    max_per_minute: 60
